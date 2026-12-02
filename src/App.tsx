@@ -1,94 +1,100 @@
 import axios from 'axios';
-import React, { useEffect, useState } from 'react'
-import './App.css'
+import React, { useEffect, useState } from 'react';
+import './App.css';
 
 interface PostProps {
-   "userId": string,
-    "id": string,
-    "title": string,
-    "body": string,
+  userId: string | number;
+  id: string | number;
+  title: string;
+  body: string;
 }
-
-// const arrPost = [
-//   {
-//     "userId": 1,
-//     "id": 1,
-//     "title": "Borges React",
-//     "descricao": "Estudo de React todo os dias"
-//   }, 
-//   {
-//      "userId": 1,
-//     "id": 2,
-//     "title": "Borges .NET",
-//     "descricao": "Estudo de C# todo os dias"
-//   },
-//   {
-//      "userId": 1,
-//     "id":3,
-//     "title": "Borges Angular",
-//     "descricao": "Estudo de Angular todo os dias"
-//   },
-//   {
-//      "userId": 1,
-//     "id": 4,
-//     "title": "Borges SQL",
-//     "descricao": "Estudo de SQL todo os dias"
-//   },
-// ]
-
 
 function App() {
   const [arrPost, setArrPost] = useState<PostProps[]>([]);
 
-  // Estados para controlar os campos do formulário de criação
+  // Estados para controlar os campos do formulário
   const [novoTitulo, setNovoTitulo] = useState("");
   const [novoBody, setNovoBody] = useState("");
 
+  // Estado para controlar o ID do post que está sendo editado (null se for criação)
+  const [idPostEditando, setIdPostEditando] = useState<string | number | null>(null);
+
   useEffect(() => {
- const requisicaoApi = async () => {
-    const respostaApi = await axios.get("https://jsonplaceholder.typicode.com/posts?_limit=5");
+    const requisicaoApi = async () => {
+      try {
+        const respostaApi = await axios.get("https://jsonplaceholder.typicode.com/posts?_limit=5");
+        setArrPost(respostaApi.data);
+      } catch (error) {
+        console.log("Erro ao buscar posts:", error);
+      }
+    };
 
-    console.log(respostaApi.data)
+    requisicaoApi();
+  }, []);
 
-    setArrPost(respostaApi.data)
+  // Função para lidar com o envio (Criação ou Atualização)
+  const salvarPost = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (idPostEditando !== null) {
+      // --- LÓGICA DE PUT (ATUALIZAÇÃO) ---
+      try {
+        const resposta = await axios.put<PostProps>(
+          `https://jsonplaceholder.typicode.com/posts/${idPostEditando}`,
+          {
+            id: idPostEditando,
+            title: novoTitulo,
+            body: novoBody,
+            userId: 1,
+          }
+        );
+
+        console.log("Post atualizado com sucesso:", resposta.data);
+
+        // Atualiza o estado local substituindo o post alterado
+        setArrPost(
+          arrPost.map((post) => (post.id === idPostEditando ? resposta.data : post))
+        );
+
+        // Limpa o estado de edição e os campos
+        setIdPostEditando(null);
+        setNovoTitulo("");
+        setNovoBody("");
+      } catch (error) {
+        console.log("Erro ao atualizar o post:", error);
+      }
+    } else {
+      // --- LÓGICA DE POST (CRIAÇÃO - Código que você já tinha) ---
+      try {
+        const resposta = await axios.post<PostProps>("https://jsonplaceholder.typicode.com/posts", {
+          title: novoTitulo,
+          body: novoBody,
+          userId: 1,
+        });
+
+        console.log("Post criado com sucesso:", resposta.data);
+        setArrPost([resposta.data, ...arrPost]);
+        setNovoTitulo("");
+        setNovoBody("");
+      } catch (error) {
+        console.log("Erro ao criar o post:", error);
+      }
+    }
   };
 
-  requisicaoApi();
-},[]);
-
-const criarPost = async (e: React.FormEvent) => {
-  e.preventDefault();
-
-
-  try {
-    const resposta = await axios.post<PostProps>("https://jsonplaceholder.typicode.com/posts?_limit=5", {
-      title: novoTitulo,
-      body: novoBody,
-      userId: 1,
-    });
-
-    console.log("Post criado com sucesso:", resposta.data);
-
-      // Atualiza o estado local adicionando o novo post retornado pela API no início da lista
-      setArrPost([resposta.data, ...arrPost]);
-
-      // Limpa os campos do formulário
-      setNovoTitulo("");
-      setNovoBody("");
-  }
-  catch(error) {
-    console.log("Erro ao criar o post:", error);
-  }
-
-};
- 
+  // Função para preparar o formulário para edição
+  const iniciarEdicao = (post: PostProps) => {
+    setIdPostEditando(post.id);
+    setNovoTitulo(post.title);
+    setNovoBody(post.body);
+  };
 
   return (
     <>
-    <h1>Axios (menos código)</h1>
+      <h1>Axios (POST e PUT)</h1>
 
-      {/* Formulário para disparar o método POST */}
-      <form onSubmit={criarPost} style={{ marginBottom: "20px" }}>
+      {/* Formulário único para Cadastrar ou Editar */}
+      <form onSubmit={salvarPost} style={{ marginBottom: "20px" }}>
         <div>
           <input 
             type="text" 
@@ -104,18 +110,35 @@ const criarPost = async (e: React.FormEvent) => {
             onChange={(e) => setNovoBody(e.target.value)} 
           />
         </div>
-        <button type="submit" style={{ marginTop: "10px" }}>Cadastrar Post</button>
+        <button type="submit" style={{ marginTop: "10px" }}>
+          {idPostEditando !== null ? "Salvar Alterações" : "Cadastrar Post"}
+        </button>
+        {idPostEditando !== null && (
+          <button 
+            type="button" 
+            onClick={() => { setIdPostEditando(null); setNovoTitulo(""); setNovoBody(""); }}
+            style={{ marginTop: "10px", marginLeft: "10px" }}
+          >
+            Cancelar
+          </button>
+        )}
       </form>
 
-    {/* Listagem dos posts */}
-    {arrPost.map((post) => (
-      <li key={post.id} >
-        <strong>{post.title}</strong>
-        {post.body}</li>
-    ))}
-          
+      {/* Listagem dos posts */}
+      <ul>
+        {arrPost.map((post) => (
+          <li key={post.id} style={{ marginBottom: "15px" }}>
+            <div>
+              <strong>{post.title}</strong> - {post.body}
+            </div>
+            <button onClick={() => iniciarEdicao(post)} style={{ marginTop: "5px" }}>
+              Editar
+            </button>
+          </li>
+        ))}
+      </ul>
     </>
-  )
+  );
 }
 
-export default App
+export default App;
