@@ -89,9 +89,29 @@ function App() {
     setNovoBody(post.body);
   };
 
+  const deletarPost = async (id: string | number) => {
+    try {
+       await axios.delete<PostProps>(`https://jsonplaceholder.typicode.com/posts/${id}`);
+
+       console.log(`Post ${id} excluido com sucesso!`)
+
+   // Atualiza o estado local filtrando o array para remover o post excluído
+      setArrPost(arrPost.filter((post) => post.id !== id));
+
+      // Opcional: Se o usuário estiver editando o post que acabou de ser excluído, limpa o formulário
+      if (idPostEditando === id) {
+        setIdPostEditando(null);
+        setNovoTitulo("");
+        setNovoBody("");
+      }
+    } catch (error) {
+      console.log("Erro ao deletar o post:", error);
+    }
+  };
+
   return (
     <>
-      <h1>Axios (POST e PUT)</h1>
+      <h1>Axios (POST e PUT e Delete)</h1>
 
       {/* Formulário único para Cadastrar ou Editar */}
       <form onSubmit={salvarPost} style={{ marginBottom: "20px" }}>
@@ -134,6 +154,10 @@ function App() {
             <button onClick={() => iniciarEdicao(post)} style={{ marginTop: "5px" }}>
               Editar
             </button>
+            {/* --- BOTÃO DE EXCLUIR --- */}
+              <button onClick={() => deletarPost(post.id)} style={{ color: "red" }}>
+                Excluir
+              </button>
           </li>
         ))}
       </ul>
